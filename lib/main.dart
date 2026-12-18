@@ -40,27 +40,27 @@ class FieldLog extends StatelessWidget {
     title: 'Field Log',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: navy,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: paper,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: mint,
-        brightness: Brightness.dark,
-        primary: mint,
-        surface: const Color(0xff142c4a),
+        seedColor: cornflower,
+        brightness: Brightness.light,
+        primary: sky,
+        surface: Colors.white,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0x59041732),
+        fillColor: Colors.white,
         hintStyle: caption.copyWith(fontSize: 15),
         contentPadding: const EdgeInsets.all(16),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Colors.white24),
+          borderSide: const BorderSide(color: outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: mint, width: 1.5),
+          borderSide: const BorderSide(color: sky, width: 1.5),
         ),
       ),
     ),
@@ -136,7 +136,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 const Glass(
                   radius: 15,
                   padding: 10,
-                  child: Icon(Icons.explore_rounded, color: mint, size: 26),
+                  child: Icon(Icons.explore_rounded, color: sky, size: 26),
                 ),
                 const SizedBox(width: 11),
                 const Expanded(child: Text('Field Log', style: title)),
@@ -173,7 +173,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   online = log.online.value,
                   busy = log.busy.value;
               final sending = log.sending.value;
-              final color = !online || down || waiting > 0 ? amber : mint;
+              final color = !online || down || waiting > 0 ? amber : success;
               final status = !online
                   ? 'Offline · $waiting pending'
                   : down
@@ -195,10 +195,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         Text(
                           DateFormat('EEEE, d MMMM').format(now).toUpperCase(),
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.5,
-                            color: Color(0xffcceeff),
+                            color: sky,
                           ),
                         ),
                         Row(
@@ -233,7 +233,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                               const RouteArt(),
                           ],
                         ),
-                        const Divider(height: 22, color: Colors.white24),
+                        const Divider(height: 22, color: Color(0x50375e96)),
                         Row(
                           children: [
                             Icon(
@@ -257,7 +257,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                 onPressed: log.sync,
                                 child: const Text(
                                   'Retry',
-                                  style: TextStyle(color: Colors.white),
+                                  style: TextStyle(color: sky),
                                 ),
                               ),
                           ],
@@ -288,7 +288,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                             padding: 17,
                             child: Icon(
                               Icons.storefront_rounded,
-                              color: mint,
+                              color: sky,
                               size: 36,
                             ),
                           ),
@@ -351,7 +351,7 @@ class VisitTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = visit;
     final color = v.sent
-        ? mint
+        ? success
         : sending
         ? sky
         : amber;
@@ -427,7 +427,7 @@ class VisitTile extends StatelessWidget {
                                 : sending
                                 ? 'Syncing…'
                                 : 'Pending sync',
-                            style: label.copyWith(fontSize: 12, color: color),
+                            style: label.copyWith(fontSize: 13, color: color),
                           ),
                         ),
                       ],
@@ -545,23 +545,23 @@ class _AddVisitState extends State<AddVisit> {
                                       ? Icons.check_rounded
                                       : option.value,
                                   size: 17,
-                                  color: outcome == option.key ? navy : sky,
+                                  color: outcome == option.key
+                                      ? Colors.white
+                                      : sky,
                                 ),
                                 showCheckmark: false,
                                 backgroundColor: Colors.white.withValues(
-                                  alpha: .06,
+                                  alpha: .92,
                                 ),
-                                selectedColor: mint,
+                                selectedColor: sky,
                                 labelStyle: label.copyWith(
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   color: outcome == option.key
-                                      ? navy
-                                      : Colors.white,
+                                      ? Colors.white
+                                      : navy,
                                 ),
                                 side: BorderSide(
-                                  color: outcome == option.key
-                                      ? mint
-                                      : Colors.white24,
+                                  color: outcome == option.key ? sky : outline,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),

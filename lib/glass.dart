@@ -2,23 +2,22 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
-const navy = Color(0xff081831),
-    mint = Color(0xff64f5d0),
-    sky = Color(0xff94d9ff),
-    muted = Color(0xffc1d5eb),
-    amber = Color(0xffffcd79);
+const navy = Color(0xff102749),
+    cornflower = Color(0xff6495ed),
+    paper = Color(0xfff3f7fe),
+    success = Color(0xff006046),
+    outline = Color(0xff7188aa),
+    sky = Color(0xff204fa9),
+    muted = Color(0xff354e70),
+    amber = Color(0xff884000);
 const title = TextStyle(
   fontSize: 21,
   fontWeight: FontWeight.w700,
   letterSpacing: -.6,
-  color: Colors.white,
+  color: navy,
 );
-const label = TextStyle(
-  fontSize: 14,
-  fontWeight: FontWeight.w600,
-  color: Colors.white,
-);
-const caption = TextStyle(fontSize: 13, color: muted, height: 1.45);
+const label = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: navy);
+const caption = TextStyle(fontSize: 14, color: muted, height: 1.45);
 
 class FieldBackground extends StatelessWidget {
   final Widget child;
@@ -29,7 +28,7 @@ class FieldBackground extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xff10254e), navy, Color(0xff081329)],
+        colors: [Color(0xffeaf2ff), paper, Color(0xffeff5ff)],
       ),
     ),
     child: DecoratedBox(
@@ -37,7 +36,7 @@ class FieldBackground extends StatelessWidget {
         gradient: RadialGradient(
           center: Alignment(.9, -.68),
           radius: .85,
-          colors: [Color(0xaa007e88), Color(0x00007e88)],
+          colors: [Color(0x746495ed), Color(0x006495ed)],
         ),
       ),
       child: DecoratedBox(
@@ -45,7 +44,7 @@ class FieldBackground extends StatelessWidget {
           gradient: RadialGradient(
             center: Alignment(-1, .58),
             radius: .9,
-            colors: [Color(0x844147c9), Color(0x004147c9)],
+            colors: [Color(0x416495ed), Color(0x006495ed)],
           ),
         ),
         child: CustomPaint(
@@ -70,7 +69,7 @@ class Contours extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
     final pen = Paint()
-      ..color = const Color(0x176bd5ff)
+      ..color = const Color(0x173f71bd)
       ..style = PaintingStyle.stroke
       ..strokeWidth = .9;
     for (final center in [
@@ -124,14 +123,14 @@ class Glass extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: corners,
             border: Border.all(
-              color: hero ? const Color(0x69d8f7ff) : const Color(0x38ffffff),
+              color: hero ? const Color(0xf0ffffff) : const Color(0xeaffffff),
             ),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: hero
-                  ? const [Color(0x804170cb), Color(0x523bdcca)]
-                  : const [Color(0x29effaff), Color(0x0feffaff)],
+                  ? const [Color(0xf0f4f9ff), Color(0xadb3d1ff)]
+                  : const [Color(0xfaffffff), Color(0xd9fbfdff)],
             ),
           ),
           child: child,
@@ -151,12 +150,12 @@ class ActionButton extends StatelessWidget {
     margin: const EdgeInsets.fromLTRB(20, 10, 20, 18),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(19),
-      gradient: const LinearGradient(colors: [mint, Color(0xff59d6f9)]),
+      gradient: const LinearGradient(colors: [Color(0xff2b60c6), sky]),
       boxShadow: const [
         BoxShadow(
           blurRadius: 22,
           offset: Offset(0, 6),
-          color: Color(0x2642eacc),
+          color: Color(0x3028509d),
         ),
       ],
     ),
@@ -165,7 +164,7 @@ class ActionButton extends StatelessWidget {
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(56),
         backgroundColor: Colors.transparent,
-        foregroundColor: navy,
+        foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
         textStyle: const TextStyle(
           fontFamily: 'Roboto',
@@ -195,8 +194,8 @@ class RouteArt extends StatelessWidget {
             child: Icon(
               Icons.location_on_rounded,
               size: 39,
-              color: mint,
-              shadows: const [Shadow(color: Color(0x9948ffe7), blurRadius: 16)],
+              color: sky,
+              shadows: const [Shadow(color: Color(0x556495ed), blurRadius: 16)],
             ),
           ),
         ],
@@ -215,7 +214,7 @@ class RouteLine extends CustomPainter {
       ..cubicTo(45, 13, 18, 28, 34, 36)
       ..cubicTo(50, 44, 69, 15, 89, 35);
     final pen = Paint()
-      ..color = Colors.white
+      ..color = sky
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -227,12 +226,12 @@ class RouteLine extends CustomPainter {
     canvas.drawCircle(
       const Offset(11, 58),
       8,
-      Paint()..color = const Color(0x55ffffff),
+      Paint()..color = const Color(0x516495ed),
     );
-    canvas.drawCircle(const Offset(11, 58), 4, Paint()..color = Colors.white);
+    canvas.drawCircle(const Offset(11, 58), 4, Paint()..color = sky);
     canvas.drawOval(
       const Rect.fromLTWH(76, 33, 25, 7),
-      pen..color = mint.withValues(alpha: .55),
+      pen..color = cornflower,
     );
   }
 
