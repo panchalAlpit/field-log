@@ -2,6 +2,13 @@
 
 An offline-first Flutter visit log for field agents. Enter a shop, pick an outcome and optionally leave a note. The list shows today's visits, newest first, and keeps any older unsent visits visible until they sync.
 
+<p>
+  <img src="screenshots/visits.png" width="280" alt="Today's shop visits and sync indicators">
+  <img src="screenshots/form.png" width="280" alt="Log a visit with the Follow up outcome selected">
+</p>
+
+*Phone layouts with sample data.*
+
 ## Run
 
 With Flutter 3.44 and Chrome installed, run this from the project root:

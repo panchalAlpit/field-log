@@ -6,10 +6,8 @@ import 'package:intl/intl.dart';
 import 'storage.dart' if (dart.library.js_interop) 'storage_web.dart';
 import 'log.dart';
 
-const ink = Color(0xff102f32),
-    teal = Color(0xff006b60),
-    lime = Color(0xffd3f78b),
-    paper = Color(0xfff4f6f2);
+import 'glass.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -42,22 +40,27 @@ class FieldLog extends StatelessWidget {
     title: 'Field Log',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      scaffoldBackgroundColor: paper,
-      colorScheme: ColorScheme.fromSeed(seedColor: teal, primary: teal),
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: navy,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: mint,
+        brightness: Brightness.dark,
+        primary: mint,
+        surface: const Color(0xff142c4a),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+        fillColor: const Color(0x59041732),
+        hintStyle: caption.copyWith(fontSize: 15),
+        contentPadding: const EdgeInsets.all(16),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Colors.white24),
         ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: ink,
-          foregroundColor: lime,
-          minimumSize: const Size.fromHeight(56),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: mint, width: 1.5),
         ),
       ),
     ),
@@ -123,215 +126,217 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Obx(() {
-            final all = log.entries.toList();
-            final now = log.now();
-            final today = all.where((v) => v.on(now)).toList();
-            final waiting = all.where((v) => !v.sent).length;
-            final down = widget.server.fail.value;
-            return Column(
+    body: FieldBackground(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+            child: Row(
               children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.explore_rounded,
-                            color: teal,
-                            size: 30,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Field Log',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
-                            ),
-                          ),
-                          const Spacer(),
-                          PopupMenuButton<bool>(
-                            tooltip: 'Sync simulator',
-                            icon: const Icon(Icons.tune_rounded),
-                            onSelected: (value) {
-                              widget.server.fail.value = value;
-
-                              log.sync();
-                            },
-                            itemBuilder: (_) => [
-                              CheckedPopupMenuItem(
-                                value: !down,
-                                checked: down,
-                                child: const Text('Simulate server outage'),
-                              ),
-                            ],
-                          ),
-                        ],
+                const Glass(
+                  radius: 15,
+                  padding: 10,
+                  child: Icon(Icons.explore_rounded, color: mint, size: 26),
+                ),
+                const SizedBox(width: 11),
+                const Expanded(child: Text('Field Log', style: title)),
+                Glass(
+                  radius: 16,
+                  padding: 0,
+                  child: PopupMenuButton<bool>(
+                    tooltip: 'Sync simulator',
+                    icon: const Icon(Icons.tune_rounded),
+                    onSelected: (v) {
+                      widget.server.fail.value = v;
+                      log.sync();
+                    },
+                    itemBuilder: (_) => [
+                      CheckedPopupMenuItem(
+                        value: !widget.server.fail.value,
+                        checked: widget.server.fail.value,
+                        child: const Text('Simulate server outage'),
                       ),
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(
-                          color: ink,
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              DateFormat(
-                                'EEEE, d MMMM',
-                              ).format(now).toUpperCase(),
-                              style: const TextStyle(
-                                color: lime,
-                                fontSize: 12,
-                                letterSpacing: 1.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              "${today.length} ${today.length == 1 ? 'visit' : 'visits'} today",
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const Divider(height: 32, color: Colors.white24),
-                            Row(
-                              children: [
-                                Icon(
-                                  !log.online.value
-                                      ? Icons.cloud_off_outlined
-                                      : waiting > 0
-                                      ? Icons.cloud_upload_outlined
-                                      : Icons.cloud_done_outlined,
-                                  color: lime,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    !log.online.value
-                                        ? 'Offline · $waiting pending'
-                                        : down
-                                        ? 'Simulated outage · $waiting pending'
-                                        : waiting == 0
-                                        ? 'All visits synced'
-                                        : log.busy.value
-                                        ? 'Syncing · $waiting pending'
-                                        : '$waiting pending · Auto-retry on',
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                ),
-                                if (waiting > 0 &&
-                                    log.online.value &&
-                                    !log.busy.value)
-                                  TextButton(
-                                    onPressed: log.sync,
-                                    child: const Text(
-                                      'Retry',
-                                      style: TextStyle(color: lime),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (down)
-                        TextButton.icon(
-                          onPressed: () {
-                            widget.server.fail.value = false;
-
-                            log.sync();
-                          },
-                          icon: const Icon(Icons.wifi),
-                          label: const Text('Restore simulated server'),
-                        ),
-                      const SizedBox(height: 26),
-                      const Text(
-                        "Today’s visits",
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: ink,
-                        ),
-                      ),
-                      if (today.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 52),
-                          child: Column(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: Color(0xffdbece4),
-                                radius: 38,
-                                child: Icon(
-                                  Icons.storefront_rounded,
-                                  color: teal,
-                                  size: 38,
-                                ),
-                              ),
-                              SizedBox(height: 18),
-                              Text(
-                                'No visits yet',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                  color: ink,
-                                ),
-                              ),
-                              SizedBox(height: 6),
-                              Text(
-                                'Log your first stop, even without a signal.',
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-                      for (final v in today)
-                        VisitTile(v, sending: log.sending.value == v.id),
-                      if (waiting > today.where((v) => !v.sent).length) ...[
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Earlier visits awaiting sync',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        for (final v in all.where((v) => !v.sent && !v.on(now)))
-                          VisitTile(
-                            v,
-                            sending: log.sending.value == v.id,
-                            earlier: true,
-                          ),
-                      ],
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => AddVisit(log)),
-                    ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Log visit'),
-                  ),
-                ),
               ],
-            );
-          }),
-        ),
+            ),
+          ),
+          Expanded(
+            child: Obx(() {
+              final all = log.entries.toList();
+              final now = log.now();
+              final today = all.where((v) => v.on(now)).toList();
+              final earlier = all.where((v) => !v.sent && !v.on(now)).toList();
+              final waiting = all.where((v) => !v.sent).length;
+              final down = widget.server.fail.value,
+                  online = log.online.value,
+                  busy = log.busy.value;
+              final sending = log.sending.value;
+              final color = !online || down || waiting > 0 ? amber : mint;
+              final status = !online
+                  ? 'Offline · $waiting pending'
+                  : down
+                  ? 'Simulated outage · $waiting pending'
+                  : waiting == 0
+                  ? 'All visits synced'
+                  : busy
+                  ? 'Syncing · $waiting pending'
+                  : '$waiting pending · Auto-retry on';
+              return ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: [
+                  Glass(
+                    hero: true,
+                    padding: 20,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DateFormat('EEEE, d MMMM').format(now).toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.5,
+                            color: Color(0xffcceeff),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: '${today.length}',
+                                      style: const TextStyle(
+                                        fontSize: 49,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: -2,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: today.length == 1
+                                          ? '  visit today'
+                                          : '  visits today',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (MediaQuery.sizeOf(context).width >= 370 &&
+                                MediaQuery.textScalerOf(context).scale(14) < 17)
+                              const RouteArt(),
+                          ],
+                        ),
+                        const Divider(height: 22, color: Colors.white24),
+                        Row(
+                          children: [
+                            Icon(
+                              !online
+                                  ? Icons.cloud_off_rounded
+                                  : waiting > 0 || down
+                                  ? Icons.cloud_upload_outlined
+                                  : Icons.cloud_done_outlined,
+                              color: color,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                status,
+                                style: label.copyWith(color: color),
+                              ),
+                            ),
+                            if (waiting > 0 && online && !busy)
+                              TextButton(
+                                onPressed: log.sync,
+                                child: const Text(
+                                  'Retry',
+                                  style: TextStyle(color: Colors.white),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (down)
+                    TextButton.icon(
+                      onPressed: () {
+                        widget.server.fail.value = false;
+                        log.sync();
+                      },
+                      icon: const Icon(Icons.wifi),
+                      label: const Text('Restore simulated server'),
+                    ),
+                  const SizedBox(height: 24),
+                  const Text('Today’s visits', style: title),
+                  const SizedBox(height: 14),
+                  if (today.isEmpty)
+                    const Glass(
+                      padding: 26,
+                      child: Column(
+                        children: [
+                          SizedBox(height: 10),
+                          Glass(
+                            radius: 24,
+                            padding: 17,
+                            child: Icon(
+                              Icons.storefront_rounded,
+                              color: mint,
+                              size: 36,
+                            ),
+                          ),
+                          SizedBox(height: 18),
+                          Text('No visits yet', style: title),
+                          SizedBox(height: 8),
+                          Text(
+                            'Log your first stop, even without a signal.',
+                            style: caption,
+                            textAlign: TextAlign.center,
+                          ),
+                          SizedBox(height: 10),
+                        ],
+                      ),
+                    ),
+                  for (final v in today) VisitTile(v, sending: sending == v.id),
+                  if (earlier.isNotEmpty) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Text('Earlier visits awaiting sync', style: label),
+                    ),
+                    for (final v in earlier)
+                      VisitTile(v, sending: sending == v.id, earlier: true),
+                  ],
+                ],
+              );
+            }),
+          ),
+          ActionButton(
+            'Log visit',
+            Icons.add_rounded,
+            () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => AddVisit(log)),
+            ),
+          ),
+        ],
       ),
     ),
   );
 }
+
+const outcomes = {
+  'Order placed': Icons.shopping_bag_outlined,
+  'Follow up': Icons.event_repeat_rounded,
+  'No order': Icons.remove_shopping_cart_outlined,
+  'Closed': Icons.lock_outline_rounded,
+};
 
 class VisitTile extends StatelessWidget {
   final Visit visit;
@@ -345,62 +350,94 @@ class VisitTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = visit;
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  v.shop,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: ink,
+    final color = v.sent
+        ? mint
+        : sending
+        ? sky
+        : amber;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Glass(
+        radius: 21,
+        padding: 15,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.storefront_outlined, color: sky, size: 24),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(v.shop, style: title.copyWith(fontSize: 18)),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  DateFormat(earlier ? 'd MMM HH:mm' : 'HH:mm').format(v.time),
+                  style: caption,
+                ),
+              ],
+            ),
+            if (v.note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(v.note, style: caption.copyWith(fontSize: 15)),
+              ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(outcomes[v.outcome], size: 17, color: muted),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(v.outcome, style: caption)),
+                  ],
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          v.sent
+                              ? Icons.check_rounded
+                              : sending
+                              ? Icons.sync_rounded
+                              : Icons.schedule_rounded,
+                          size: 15,
+                          color: color,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            v.sent
+                                ? 'Synced'
+                                : sending
+                                ? 'Syncing…'
+                                : 'Pending sync',
+                            style: label.copyWith(fontSize: 12, color: color),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                DateFormat(earlier ? 'd MMM HH:mm' : 'HH:mm').format(v.time),
-              ),
-            ],
-          ),
-          if (v.note.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(v.note),
+              ],
             ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              Text(
-                v.outcome,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              Text(
-                v.sent
-                    ? '✓ Synced'
-                    : sending
-                    ? 'Syncing…'
-                    : 'Pending sync',
-                style: TextStyle(
-                  color: v.sent ? teal : const Color(0xff925100),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -453,68 +490,143 @@ class _AddVisitState extends State<AddVisit> {
   Widget build(BuildContext context) => PopScope(
     canPop: !saving,
     child: Scaffold(
-      appBar: AppBar(title: const Text('Log visit'), backgroundColor: paper),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                TextField(
-                  controller: shop,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Shop name',
-                    prefixIcon: Icon(Icons.storefront_outlined),
+      body: FieldBackground(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Row(
+                children: [
+                  Glass(
+                    radius: 16,
+                    padding: 0,
+                    child: BackButton(
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Outcome',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final label in [
-                      'Order placed',
-                      'Follow up',
-                      'No order',
-                      'Closed',
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: outcome == label,
-                        onSelected: (_) => setState(() => outcome = label),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                TextField(
-                  controller: note,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Note (optional)',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Saved on this device first. Sync retries automatically.',
-                ),
-                if (error != null)
-                  Text(error!, style: const TextStyle(color: Colors.red)),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: saving ? null : save,
-                  child: Text(saving ? 'Saving…' : 'Save visit'),
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  const Expanded(child: Text('Log visit', style: title)),
+                ],
+              ),
             ),
-          ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: [
+                  Glass(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Shop name', style: label),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: shop,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            hintText: 'Enter shop name',
+                            prefixIcon: Icon(
+                              Icons.storefront_outlined,
+                              color: sky,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        const Text('Outcome', style: label),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final option in outcomes.entries)
+                              ChoiceChip(
+                                label: Text(option.key),
+                                avatar: Icon(
+                                  outcome == option.key
+                                      ? Icons.check_rounded
+                                      : option.value,
+                                  size: 17,
+                                  color: outcome == option.key ? navy : sky,
+                                ),
+                                showCheckmark: false,
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: .06,
+                                ),
+                                selectedColor: mint,
+                                labelStyle: label.copyWith(
+                                  fontSize: 13,
+                                  color: outcome == option.key
+                                      ? navy
+                                      : Colors.white,
+                                ),
+                                side: BorderSide(
+                                  color: outcome == option.key
+                                      ? mint
+                                      : Colors.white24,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                selected: outcome == option.key,
+                                onSelected: (_) =>
+                                    setState(() => outcome = option.key),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        const Text('Note (optional)', style: label),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: note,
+                          maxLines: 3,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                            hintText: 'Add notes or next steps…',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Icon(Icons.cloud_upload_outlined, color: sky, size: 21),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Saved on this device first. Sync retries automatically.',
+                            style: caption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 4,
+                ),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error!,
+                    style: const TextStyle(
+                      color: amber,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ActionButton(
+              saving ? 'Saving…' : 'Save visit',
+              Icons.check_rounded,
+              saving ? null : save,
+            ),
+          ],
         ),
       ),
     ),

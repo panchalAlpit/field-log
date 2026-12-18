@@ -37,7 +37,7 @@ void main() {
     expect(find.text('Syncing…'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    expect(find.text('✓ Synced'), findsOneWidget);
+    expect(find.text('Synced'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(controller.isClosed, isTrue);
