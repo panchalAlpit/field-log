@@ -1,0 +1,21 @@
+name: field_log
+description: Offline-first shop visit log for field agents.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.9.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^9.1.1
+  connectivity_plus: ^6.1.5
+  sembast: ^3.8.5
+  sembast_web: ^2.4.0
+  path_provider: ^2.1.5
+  intl: ^0.20.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
