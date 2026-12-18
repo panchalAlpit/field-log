@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get/get.dart';
 import 'package:sembast/sembast.dart';
 
 typedef Data = Map<String, Object?>;
@@ -26,37 +26,34 @@ class Visit {
 class LocalServer {
   final Database db;
   LocalServer(this.db);
-  bool fail = false;
+  final fail = false.obs;
   Future<void> put(int id, Data data) async {
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (fail) throw TimeoutException('Simulated outage');
+    if (fail.value) throw TimeoutException('Simulated outage');
     await receipts.record(id).put(db, data);
   }
 }
 
-class LogCubit extends Cubit<List<Visit>> {
+class VisitController extends GetxController {
   final Database db;
   final Upload upload;
   final DateTime Function() now;
-  LogCubit(this.db, this.upload, {this.now = DateTime.now}) : super([]);
-  bool online = false;
-  bool busy = false;
+  VisitController(this.db, this.upload, {this.now = DateTime.now});
+  final entries = <Visit>[].obs;
+  final online = false.obs;
+  final busy = false.obs;
   bool error = false;
-  int? sending;
+  final sending = RxnInt();
   Timer? _timer;
   int _seconds = 2;
   bool _again = false;
-
-  void refresh() {
-    if (!isClosed) emit([...state]);
-  }
 
   Future<void> load() async {
     final rows = await visits.find(
       db,
       finder: Finder(sortOrders: [SortOrder('time', false)]),
     );
-    emit([for (final r in rows) Visit(r.key, r.value)]);
+    entries.assignAll([for (final r in rows) Visit(r.key, r.value)]);
   }
 
   Future<void> add(String shop, String outcome, String note) async {
@@ -70,54 +67,51 @@ class LogCubit extends Cubit<List<Visit>> {
     };
     final id = await visits.add(db, data);
     if (isClosed) return;
-    emit([Visit(id, data), ...state]);
+    entries.insert(0, Visit(id, data));
     unawaited(sync());
   }
 
   void network(bool connected) {
-    online = connected;
-    refresh();
-    if (online) unawaited(sync());
+    online.value = connected;
+
+    if (online.value) unawaited(sync());
   }
 
   // The visit itself is the outbox. Mark it sent only after acknowledgement.
   Future<void> sync() async {
-    if (!online || isClosed) return;
-    if (busy) {
+    if (!online.value || isClosed) return;
+    if (busy.value) {
       _again = true;
       return;
     }
     _timer?.cancel();
-    busy = true;
+    busy.value = true;
     error = false;
     try {
-      for (final v in state.where((v) => !v.sent)) {
-        if (!online || isClosed) break;
-        sending = v.id;
-        refresh();
+      for (final v in entries.where((v) => !v.sent).toList()) {
+        if (!online.value || isClosed) break;
+        sending.value = v.id;
+
         try {
           await upload(v.id, v.data).timeout(const Duration(seconds: 10));
           await visits.record(v.id).update(db, {'sent': true});
           if (isClosed) return;
-          emit([
-            for (final item in state)
-              if (item.id == v.id)
-                Visit(v.id, {...v.data, 'sent': true})
-              else
-                item,
-          ]);
+          final index = entries.indexWhere((item) => item.id == v.id);
+          if (index >= 0) {
+            entries[index] = Visit(v.id, {...v.data, 'sent': true});
+          }
         } catch (_) {
           error = true;
         }
       }
     } finally {
-      busy = false;
-      sending = null;
-      refresh();
-      if (!isClosed && online && _again) {
+      busy.value = false;
+      sending.value = null;
+
+      if (!isClosed && online.value && _again) {
         _again = false;
         unawaited(sync());
-      } else if (!isClosed && online && error) {
+      } else if (!isClosed && online.value && error) {
         _timer = Timer(Duration(seconds: _seconds), sync);
         _seconds = (_seconds * 2).clamp(2, 60);
       } else {
@@ -127,8 +121,12 @@ class LogCubit extends Cubit<List<Visit>> {
   }
 
   @override
-  Future<void> close() {
+  void onClose() {
     _timer?.cancel();
-    return super.close();
+    entries.close();
+    online.close();
+    busy.close();
+    sending.close();
+    super.onClose();
   }
 }

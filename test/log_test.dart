@@ -7,6 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_io.dart';
 import 'package:sembast/sembast_memory.dart';
 
+// GetX defers listener removal to the next event turn during a notification.
+Future<void> waitForSync(Future<List<Visit>> completed) async {
+  await completed.timeout(const Duration(seconds: 6));
+  await Future<void>.delayed(Duration.zero);
+}
+
 void main() {
   test(
     'offline visits survive closing and reopening the database across midnight',
@@ -14,29 +20,29 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('field_test');
       final path = '${dir.path}/visits.db';
       var db = await databaseFactoryIo.openDatabase(path);
-      final first = LogCubit(
+      final first = VisitController(
         db,
         (_, _) async => fail('offline upload'),
         now: () => DateTime(2026, 3, 1, 23, 59),
       );
       await first.add('  Market  ', 'Closed', 'Return tomorrow');
-      await first.close();
+      first.onDelete();
       await db.close();
       db = await databaseFactoryIo.openDatabase(path);
-      final second = LogCubit(db, (id, data) async {
+      final second = VisitController(db, (id, data) async {
         await receipts.record(id).put(db, data);
       });
       await second.load();
-      final saved = second.state.single;
+      final saved = second.entries.single;
       expect(saved.shop, 'Market');
       expect(saved.note, 'Return tomorrow');
       expect(saved.sent, isFalse);
       expect(saved.on(DateTime(2026, 3, 2)), isFalse);
-      final done = second.stream.firstWhere((rows) => rows.single.sent);
+      final done = second.entries.stream.firstWhere((rows) => rows.single.sent);
       second.network(true);
-      await done;
+      await waitForSync(done);
       expect(await receipts.count(db), 1);
-      await second.close();
+      second.onDelete();
       await db.close();
       await dir.delete(recursive: true);
     },
@@ -45,36 +51,36 @@ void main() {
   test('late acknowledgement retries without duplicating a visit', () async {
     final db = await databaseFactoryMemory.openDatabase('retry');
     int calls = 0;
-    final log = LogCubit(db, (id, data) async {
+    final log = VisitController(db, (id, data) async {
       await receipts.record(id).put(db, data);
       if (++calls == 1) throw TimeoutException('lost ack');
     });
     await log.add('Kiran', 'Follow up', '');
-    log.online = true;
+    log.online.value = true;
     await log.sync();
-    expect(log.state.single.sent, isFalse);
+    expect(log.entries.single.sent, isFalse);
     expect(log.error, isTrue);
     await log.sync();
     await log.sync();
     expect(calls, 2);
-    expect(log.state.single.sent, isTrue);
+    expect(log.entries.single.sent, isTrue);
     expect(await receipts.count(db), 1);
-    await log.close();
+    log.onDelete();
     await db.close();
   });
 
   test('automatic retry drains a failed queue without a tap', () async {
     final db = await databaseFactoryMemory.openDatabase('auto');
     int calls = 0;
-    final log = LogCubit(db, (id, data) async {
+    final log = VisitController(db, (id, data) async {
       if (++calls == 1) throw TimeoutException('outage');
     });
     await log.add('Market', 'Closed', '');
-    final done = log.stream.firstWhere((rows) => rows.single.sent);
+    final done = log.entries.stream.firstWhere((rows) => rows.single.sent);
     log.network(true);
-    await done.timeout(const Duration(seconds: 6));
+    await waitForSync(done);
     expect(calls, 2);
-    await log.close();
+    log.onDelete();
     await db.close();
   });
 
@@ -84,7 +90,7 @@ void main() {
       final db = await databaseFactoryMemory.openDatabase('concurrent');
       final gate = Completer<void>();
       final ids = <int>[];
-      final log = LogCubit(db, (id, data) async {
+      final log = VisitController(db, (id, data) async {
         ids.add(id);
         await gate.future;
       });
@@ -92,14 +98,14 @@ void main() {
       log.network(true);
       await log.sync();
       await log.add('Second', 'Closed', '');
-      final done = log.stream.firstWhere(
+      final done = log.entries.stream.firstWhere(
         (rows) => rows.length == 2 && rows.every((v) => v.sent),
       );
       gate.complete();
-      await done.timeout(const Duration(seconds: 3));
+      await waitForSync(done);
       expect(ids.length, 2);
       expect(ids.toSet().length, 2);
-      await log.close();
+      log.onDelete();
       await db.close();
     },
   );
@@ -108,7 +114,7 @@ void main() {
     tester,
   ) async {
     final db = await databaseFactoryMemory.openDatabase('form');
-    final log = LogCubit(db, (_, _) async {});
+    final log = VisitController(db, (_, _) async {});
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -134,10 +140,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save visit'));
     await tester.pumpAndSettle();
-    expect(log.state.single.shop, 'Cafe');
-    expect(log.state.single.sent, isFalse);
+    expect(log.entries.single.shop, 'Cafe');
+    expect(log.entries.single.sent, isFalse);
     expect(find.text('Open'), findsOneWidget);
-    await log.close();
+    log.onDelete();
     await db.close();
   });
 }

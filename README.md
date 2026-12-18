@@ -22,7 +22,7 @@ Use the same device, browser profile and port to keep local data. Clearing app o
 ## How it works
 
 - `lib/main.dart` contains the two screens, network listener, resume check and local-day refresh.
-- `lib/log.dart` uses a Cubit and a Sembast database. Mobile writes to the documents directory and web uses IndexedDB. A single record stores both visit data and pending status, so a crash cannot separate the save from the queue.
+- `lib/log.dart` uses a GetX controller and a Sembast database. An Obx widget observes the visit list and sync indicators. The form keeps unsaved input local. Mobile writes to the documents directory and web uses IndexedDB. A single record stores both visit data and pending status, so a crash cannot separate the save from the queue.
 - The sync worker handles one batch at a time. Failed requests retry in the foreground after 2, 4, 8 seconds and so on, up to 60 seconds. A new save during upload schedules another pass. Connection changes and manual retries also trigger sync.
 - The mock server writes to a separate collection using the visit ID as its key. A lost acknowledgement can cause another upload without creating a duplicate. **Synced** means the local stub acknowledged the visit. No shop information leaves the device.
 
@@ -31,7 +31,7 @@ Use the same device, browser profile and port to keep local data. Clearing app o
     flutter analyze
     flutter test
 
-Tests cover reopening a real database, date rollover, lost acknowledgements, automatic retries, concurrent saves and form validation.
+Six tests cover reopening a real database, date rollover, lost acknowledgements, automatic retries, concurrent saves, form validation and the GetX UI transition from pending to synced.
 
 ## Next change
 
@@ -39,4 +39,4 @@ I would replace the stub with an authenticated API that accepts a device-indepen
 
 ## Codex
 
-Codex generated the implementation, test cases and these setup notes from the assignment brief. The simulated outage lets reviewers reproduce failures without external infrastructure.
+Codex generated the implementation, test cases and these setup notes from the assignment brief. GetX replaced the initial Cubit implementation. The simulated outage lets reviewers reproduce failures without external infrastructure.

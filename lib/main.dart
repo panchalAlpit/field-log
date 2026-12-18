@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'storage.dart' if (dart.library.js_interop) 'storage_web.dart';
 import 'log.dart';
@@ -15,7 +15,7 @@ Future<void> main() async {
   try {
     final db = await openLog();
     final server = LocalServer(db);
-    final log = LogCubit(db, server.put);
+    final log = Get.put(VisitController(db, server.put));
     await log.load();
     runApp(FieldLog(log, server));
   } catch (_) {
@@ -34,7 +34,7 @@ Future<void> main() async {
 }
 
 class FieldLog extends StatelessWidget {
-  final LogCubit log;
+  final VisitController log;
   final LocalServer server;
   const FieldLog(this.log, this.server, {super.key});
   @override
@@ -66,7 +66,7 @@ class FieldLog extends StatelessWidget {
 }
 
 class Home extends StatefulWidget {
-  final LogCubit log;
+  final VisitController log;
   final LocalServer server;
   const Home(this.log, this.server, {super.key});
   @override
@@ -74,7 +74,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
-  LogCubit get log => widget.log;
+  VisitController get log => widget.log;
   StreamSubscription<List<ConnectivityResult>>? watch;
   Timer? clock;
   @override
@@ -86,7 +86,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       onError: (_) => log.network(true),
     );
     check();
-    clock = Timer.periodic(const Duration(minutes: 1), (_) => log.refresh());
+    clock = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => log.entries.refresh(),
+    );
   }
 
   void connection(List<ConnectivityResult> values) =>
@@ -103,7 +106,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      log.refresh();
+      log.entries.refresh();
+
       check();
     }
   }
@@ -113,7 +117,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     watch?.cancel();
     clock?.cancel();
-    log.close();
+    Get.delete<VisitController>();
     super.dispose();
   }
 
@@ -123,210 +127,206 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: BlocBuilder<LogCubit, List<Visit>>(
-            bloc: log,
-            builder: (context, all) {
-              final now = log.now();
-              final today = all.where((v) => v.on(now)).toList();
-              final waiting = all.where((v) => !v.sent).length;
-              final down = widget.server.fail;
-              return Column(
-                children: [
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(20),
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.explore_rounded,
-                              color: teal,
-                              size: 30,
+          child: Obx(() {
+            final all = log.entries.toList();
+            final now = log.now();
+            final today = all.where((v) => v.on(now)).toList();
+            final waiting = all.where((v) => !v.sent).length;
+            final down = widget.server.fail.value;
+            return Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.explore_rounded,
+                            color: teal,
+                            size: 30,
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Field Log',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: ink,
                             ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Field Log',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: ink,
+                          ),
+                          const Spacer(),
+                          PopupMenuButton<bool>(
+                            tooltip: 'Sync simulator',
+                            icon: const Icon(Icons.tune_rounded),
+                            onSelected: (value) {
+                              widget.server.fail.value = value;
+
+                              log.sync();
+                            },
+                            itemBuilder: (_) => [
+                              CheckedPopupMenuItem(
+                                value: !down,
+                                checked: down,
+                                child: const Text('Simulate server outage'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          color: ink,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              DateFormat(
+                                'EEEE, d MMMM',
+                              ).format(now).toUpperCase(),
+                              style: const TextStyle(
+                                color: lime,
+                                fontSize: 12,
+                                letterSpacing: 1.5,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const Spacer(),
-                            PopupMenuButton<bool>(
-                              tooltip: 'Sync simulator',
-                              icon: const Icon(Icons.tune_rounded),
-                              onSelected: (value) {
-                                widget.server.fail = value;
-                                log.refresh();
-                                log.sync();
-                              },
-                              itemBuilder: (_) => [
-                                CheckedPopupMenuItem(
-                                  value: !down,
-                                  checked: down,
-                                  child: const Text('Simulate server outage'),
+                            const SizedBox(height: 8),
+                            Text(
+                              "${today.length} ${today.length == 1 ? 'visit' : 'visits'} today",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 30,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const Divider(height: 32, color: Colors.white24),
+                            Row(
+                              children: [
+                                Icon(
+                                  !log.online.value
+                                      ? Icons.cloud_off_outlined
+                                      : waiting > 0
+                                      ? Icons.cloud_upload_outlined
+                                      : Icons.cloud_done_outlined,
+                                  color: lime,
                                 ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    !log.online.value
+                                        ? 'Offline · $waiting pending'
+                                        : down
+                                        ? 'Simulated outage · $waiting pending'
+                                        : waiting == 0
+                                        ? 'All visits synced'
+                                        : log.busy.value
+                                        ? 'Syncing · $waiting pending'
+                                        : '$waiting pending · Auto-retry on',
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ),
+                                if (waiting > 0 &&
+                                    log.online.value &&
+                                    !log.busy.value)
+                                  TextButton(
+                                    onPressed: log.sync,
+                                    child: const Text(
+                                      'Retry',
+                                      style: TextStyle(color: lime),
+                                    ),
+                                  ),
                               ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 18),
-                        Container(
-                          padding: const EdgeInsets.all(22),
-                          decoration: BoxDecoration(
-                            color: ink,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
+                      ),
+                      if (down)
+                        TextButton.icon(
+                          onPressed: () {
+                            widget.server.fail.value = false;
+
+                            log.sync();
+                          },
+                          icon: const Icon(Icons.wifi),
+                          label: const Text('Restore simulated server'),
+                        ),
+                      const SizedBox(height: 26),
+                      const Text(
+                        "Today’s visits",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: ink,
+                        ),
+                      ),
+                      if (today.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 52),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              CircleAvatar(
+                                backgroundColor: Color(0xffdbece4),
+                                radius: 38,
+                                child: Icon(
+                                  Icons.storefront_rounded,
+                                  color: teal,
+                                  size: 38,
+                                ),
+                              ),
+                              SizedBox(height: 18),
                               Text(
-                                DateFormat(
-                                  'EEEE, d MMMM',
-                                ).format(now).toUpperCase(),
-                                style: const TextStyle(
-                                  color: lime,
-                                  fontSize: 12,
-                                  letterSpacing: 1.5,
+                                'No visits yet',
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                  color: ink,
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              SizedBox(height: 6),
                               Text(
-                                "${today.length} ${today.length == 1 ? 'visit' : 'visits'} today",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const Divider(height: 32, color: Colors.white24),
-                              Row(
-                                children: [
-                                  Icon(
-                                    !log.online
-                                        ? Icons.cloud_off_outlined
-                                        : waiting > 0
-                                        ? Icons.cloud_upload_outlined
-                                        : Icons.cloud_done_outlined,
-                                    color: lime,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      !log.online
-                                          ? 'Offline · $waiting pending'
-                                          : down
-                                          ? 'Simulated outage · $waiting pending'
-                                          : waiting == 0
-                                          ? 'All visits synced'
-                                          : log.busy
-                                          ? 'Syncing · $waiting pending'
-                                          : '$waiting pending · Auto-retry on',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  if (waiting > 0 && log.online && !log.busy)
-                                    TextButton(
-                                      onPressed: log.sync,
-                                      child: const Text(
-                                        'Retry',
-                                        style: TextStyle(color: lime),
-                                      ),
-                                    ),
-                                ],
+                                'Log your first stop, even without a signal.',
+                                textAlign: TextAlign.center,
                               ),
                             ],
                           ),
                         ),
-                        if (down)
-                          TextButton.icon(
-                            onPressed: () {
-                              widget.server.fail = false;
-                              log.refresh();
-                              log.sync();
-                            },
-                            icon: const Icon(Icons.wifi),
-                            label: const Text('Restore simulated server'),
-                          ),
-                        const SizedBox(height: 26),
+                      for (final v in today)
+                        VisitTile(v, sending: log.sending.value == v.id),
+                      if (waiting > today.where((v) => !v.sent).length) ...[
+                        const SizedBox(height: 20),
                         const Text(
-                          "Today’s visits",
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: ink,
-                          ),
+                          'Earlier visits awaiting sync',
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        if (today.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 52),
-                            child: Column(
-                              children: [
-                                CircleAvatar(
-                                  backgroundColor: Color(0xffdbece4),
-                                  radius: 38,
-                                  child: Icon(
-                                    Icons.storefront_rounded,
-                                    color: teal,
-                                    size: 38,
-                                  ),
-                                ),
-                                SizedBox(height: 18),
-                                Text(
-                                  'No visits yet',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                    color: ink,
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Text(
-                                  'Log your first stop, even without a signal.',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
+                        for (final v in all.where((v) => !v.sent && !v.on(now)))
+                          VisitTile(
+                            v,
+                            sending: log.sending.value == v.id,
+                            earlier: true,
                           ),
-                        for (final v in today)
-                          VisitTile(v, sending: log.sending == v.id),
-                        if (waiting > today.where((v) => !v.sent).length) ...[
-                          const SizedBox(height: 20),
-                          const Text(
-                            'Earlier visits awaiting sync',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          for (final v in all.where(
-                            (v) => !v.sent && !v.on(now),
-                          ))
-                            VisitTile(
-                              v,
-                              sending: log.sending == v.id,
-                              earlier: true,
-                            ),
-                        ],
                       ],
-                    ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: FilledButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => AddVisit(log)),
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Log visit'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => AddVisit(log)),
                     ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Log visit'),
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+              ],
+            );
+          }),
         ),
       ),
     ),
@@ -407,7 +407,7 @@ class VisitTile extends StatelessWidget {
 }
 
 class AddVisit extends StatefulWidget {
-  final LogCubit log;
+  final VisitController log;
   const AddVisit(this.log, {super.key});
   @override
   State<AddVisit> createState() => _AddVisitState();
