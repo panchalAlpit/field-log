@@ -43,9 +43,9 @@ class FieldLog extends StatelessWidget {
       brightness: Brightness.light,
       scaffoldBackgroundColor: paper,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: cornflower,
+        seedColor: accent,
         brightness: Brightness.light,
-        primary: sky,
+        primary: active,
         surface: Colors.white,
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -60,7 +60,7 @@ class FieldLog extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: sky, width: 1.5),
+          borderSide: const BorderSide(color: active, width: 1.5),
         ),
       ),
     ),
@@ -77,6 +77,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
+  DateTime? selectedDay;
   VisitController get log => widget.log;
   StreamSubscription<List<ConnectivityResult>>? watch;
   Timer? clock;
@@ -134,14 +135,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             child: Row(
               children: [
                 const Glass(
-                  radius: 15,
+                  radius: 32,
                   padding: 10,
-                  child: Icon(Icons.explore_rounded, color: sky, size: 26),
+                  child: Icon(
+                    Icons.explore_rounded,
+                    color: Color(0xfff87806),
+                    size: 26,
+                  ),
                 ),
-                const SizedBox(width: 11),
-                const Expanded(child: Text('Field Log', style: title)),
+                const Expanded(
+                  child: Center(child: Text('Field Log', style: title)),
+                ),
                 Glass(
-                  radius: 16,
+                  radius: 32,
                   padding: 0,
                   child: PopupMenuButton<bool>(
                     tooltip: 'Sync simulator',
@@ -166,14 +172,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             child: Obx(() {
               final all = log.entries.toList();
               final now = log.now();
-              final today = all.where((v) => v.on(now)).toList();
-              final earlier = all.where((v) => !v.sent && !v.on(now)).toList();
+              final date = selectedDay ?? now;
+              final current = DateUtils.isSameDay(date, now);
+              final today = all.where((v) => v.on(date)).toList();
+              final earlier = all.where((v) => !v.sent && !v.on(date)).toList();
               final waiting = all.where((v) => !v.sent).length;
               final down = widget.server.fail.value,
                   online = log.online.value,
                   busy = log.busy.value;
               final sending = log.sending.value;
-              final color = !online || down || waiting > 0 ? amber : success;
+              final color = !online || down || waiting > 0 ? pending : success;
               final status = !online
                   ? 'Offline · $waiting pending'
                   : down
@@ -186,54 +194,86 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               return ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
+                  WeekStrip(
+                    now: now,
+                    selected: date,
+                    select: (d) => setState(
+                      () =>
+                          selectedDay = DateUtils.isSameDay(d, now) ? null : d,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   Glass(
                     hero: true,
-                    padding: 20,
+                    padding: 16,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          DateFormat('EEEE, d MMMM').format(now).toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.5,
-                            color: sky,
-                          ),
-                        ),
                         Row(
                           children: [
                             Expanded(
-                              child: Text.rich(
-                                TextSpan(
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w500,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    DateFormat('d MMMM yyyy').format(date),
+                                    style: caption,
                                   ),
-                                  children: [
-                                    TextSpan(
-                                      text: '${today.length}',
-                                      style: const TextStyle(
-                                        fontSize: 49,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: -2,
+                                  Wrap(
+                                    spacing: 7,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        '${today.length}',
+                                        style: title.copyWith(
+                                          fontSize: 40,
+                                          fontWeight: FontWeight.w500,
+                                          letterSpacing: -1.6,
+                                        ),
                                       ),
-                                    ),
-                                    TextSpan(
-                                      text: today.length == 1
-                                          ? '  visit today'
-                                          : '  visits today',
-                                    ),
-                                  ],
-                                ),
+                                      Text(
+                                        today.length == 1 ? 'visit' : 'visits',
+                                        style: caption.copyWith(fontSize: 17),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                            if (MediaQuery.sizeOf(context).width >= 370 &&
-                                MediaQuery.textScalerOf(context).scale(14) < 17)
-                              const RouteArt(),
+                            SyncDial(
+                              total: today.length,
+                              sent: today.where((v) => v.sent).length,
+                            ),
                           ],
                         ),
-                        const Divider(height: 22, color: Color(0x50375e96)),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            for (final value in [
+                              'Order placed',
+                              'Follow up',
+                              'Other',
+                            ])
+                              Expanded(
+                                child: OutcomeCount(
+                                  name: value,
+                                  count: today
+                                      .where(
+                                        (v) => value == 'Other'
+                                            ? ![
+                                                'Order placed',
+                                                'Follow up',
+                                              ].contains(v.outcome)
+                                            : v.outcome == value,
+                                      )
+                                      .length,
+                                  total: today.length,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Icon(
@@ -257,7 +297,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                                 onPressed: log.sync,
                                 child: const Text(
                                   'Retry',
-                                  style: TextStyle(color: sky),
+                                  style: TextStyle(color: active),
                                 ),
                               ),
                           ],
@@ -275,10 +315,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       label: const Text('Restore simulated server'),
                     ),
                   const SizedBox(height: 24),
-                  const Text('Today’s visits', style: title),
+                  Text(
+                    current
+                        ? 'Today’s visits'
+                        : DateFormat('EEEE, d MMM').format(date),
+                    style: title,
+                  ),
                   const SizedBox(height: 14),
                   if (today.isEmpty)
-                    const Glass(
+                    Glass(
                       padding: 26,
                       child: Column(
                         children: [
@@ -288,15 +333,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                             padding: 17,
                             child: Icon(
                               Icons.storefront_rounded,
-                              color: sky,
+                              color: active,
                               size: 36,
                             ),
                           ),
                           SizedBox(height: 18),
-                          Text('No visits yet', style: title),
+                          Text(
+                            current ? 'No visits yet' : 'No visits recorded',
+                            style: title,
+                          ),
                           SizedBox(height: 8),
                           Text(
-                            'Log your first stop, even without a signal.',
+                            current
+                                ? 'Log your first stop, even without a signal.'
+                                : 'Select another date to view its visits.',
                             style: caption,
                             textAlign: TextAlign.center,
                           ),
@@ -308,7 +358,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   if (earlier.isNotEmpty) ...[
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 14),
-                      child: Text('Earlier visits awaiting sync', style: label),
+                      child: Text('Other dates awaiting sync', style: label),
                     ),
                     for (final v in earlier)
                       VisitTile(v, sending: sending == v.id, earlier: true),
@@ -317,14 +367,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               );
             }),
           ),
-          ActionButton(
-            'Log visit',
-            Icons.add_rounded,
-            () => Navigator.push(
+          ActionButton('Log visit', Icons.add_rounded, () {
+            setState(() => selectedDay = null);
+            Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => AddVisit(log)),
-            ),
-          ),
+            );
+          }),
         ],
       ),
     ),
@@ -353,19 +402,19 @@ class VisitTile extends StatelessWidget {
     final color = v.sent
         ? success
         : sending
-        ? sky
-        : amber;
+        ? active
+        : pending;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Glass(
-        radius: 21,
-        padding: 15,
+        radius: 19,
+        padding: 13,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                const Icon(Icons.storefront_outlined, color: sky, size: 24),
+                const Icon(Icons.storefront_outlined, color: accent, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(v.shop, style: title.copyWith(fontSize: 18)),
@@ -498,7 +547,7 @@ class _AddVisitState extends State<AddVisit> {
               child: Row(
                 children: [
                   Glass(
-                    radius: 16,
+                    radius: 32,
                     padding: 0,
                     child: BackButton(
                       onPressed: () => Navigator.maybePop(context),
@@ -526,7 +575,7 @@ class _AddVisitState extends State<AddVisit> {
                             hintText: 'Enter shop name',
                             prefixIcon: Icon(
                               Icons.storefront_outlined,
-                              color: sky,
+                              color: active,
                             ),
                           ),
                         ),
@@ -545,26 +594,24 @@ class _AddVisitState extends State<AddVisit> {
                                       ? Icons.check_rounded
                                       : option.value,
                                   size: 17,
-                                  color: outcome == option.key
-                                      ? Colors.white
-                                      : sky,
+                                  color: active,
                                 ),
                                 showCheckmark: false,
                                 backgroundColor: Colors.white.withValues(
                                   alpha: .92,
                                 ),
-                                selectedColor: sky,
+                                selectedColor: const Color(0xffffead6),
                                 labelStyle: label.copyWith(
                                   fontSize: 14,
-                                  color: outcome == option.key
-                                      ? Colors.white
-                                      : navy,
+                                  color: ink,
                                 ),
                                 side: BorderSide(
-                                  color: outcome == option.key ? sky : outline,
+                                  color: outcome == option.key
+                                      ? accent
+                                      : outline,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(25),
                                 ),
                                 selected: outcome == option.key,
                                 onSelected: (_) =>
@@ -590,7 +637,11 @@ class _AddVisitState extends State<AddVisit> {
                     padding: EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        Icon(Icons.cloud_upload_outlined, color: sky, size: 21),
+                        Icon(
+                          Icons.cloud_upload_outlined,
+                          color: active,
+                          size: 21,
+                        ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -615,8 +666,8 @@ class _AddVisitState extends State<AddVisit> {
                   child: Text(
                     error!,
                     style: const TextStyle(
-                      color: amber,
-                      fontWeight: FontWeight.bold,
+                      color: pending,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -629,6 +680,100 @@ class _AddVisitState extends State<AddVisit> {
           ],
         ),
       ),
+    ),
+  );
+}
+
+class WeekStrip extends StatelessWidget {
+  final DateTime now, selected;
+  final ValueChanged<DateTime> select;
+  const WeekStrip({
+    super.key,
+    required this.now,
+    required this.selected,
+    required this.select,
+  });
+  @override
+  Widget build(BuildContext context) => Row(
+    children: List.generate(7, (index) {
+      final day = DateTime(now.year, now.month, now.day - 6 + index);
+      final chosen = DateUtils.isSameDay(day, selected);
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: chosen,
+          label: DateFormat.yMMMMEEEEd().format(day),
+          child: InkWell(
+            onTap: () => select(day),
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                color: chosen ? const Color(0xeaffffff) : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    DateFormat('EE').format(day).substring(0, 2),
+                    style: caption.copyWith(fontSize: 12),
+                  ),
+                  Text('${day.day}', style: label),
+                  const SizedBox(height: 3),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: chosen ? accent : Colors.transparent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }),
+  );
+}
+
+class OutcomeCount extends StatelessWidget {
+  final String name;
+  final int count, total;
+  const OutcomeCount({
+    super.key,
+    required this.name,
+    required this.count,
+    required this.total,
+  });
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 2),
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: const Color(0x8feeedea),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: label.copyWith(fontSize: 12)),
+        Text('$count', style: caption.copyWith(color: ink)),
+        const SizedBox(height: 5),
+        LinearProgressIndicator(
+          value: total == 0 ? 0 : count / total,
+          minHeight: 5,
+          borderRadius: BorderRadius.circular(6),
+          backgroundColor: const Color(0xffdedbd8),
+          color: name == 'Order placed'
+              ? const Color(0xfffa8500)
+              : name == 'Follow up'
+              ? accent
+              : const Color(0xffecb125),
+        ),
+      ],
     ),
   );
 }

@@ -1,6 +1,6 @@
 # Field Log
 
-An offline-first Flutter visit log for field agents. Enter a shop, pick an outcome and optionally leave a note. The list shows today's visits, newest first, and keeps any older unsent visits visible until they sync.
+An offline-first Flutter visit log for field agents. Enter a shop, pick an outcome and optionally leave a note. The dashboard opens on today. Choose a date from the past seven days to see that day's outcomes and sync progress. The sync status covers all pending visits, even those outside the selected date. Log visit always returns to today.
 
 <p>
   <img src="screenshots/visits.png" width="280" alt="Today's shop visits and sync indicators">
@@ -38,7 +38,7 @@ Use the same device, browser profile and port to keep local data. Clearing app o
     flutter analyze
     flutter test
 
-Six tests cover reopening a real database, date rollover, lost acknowledgements, automatic retries, concurrent saves, form validation and the GetX UI transition from pending to synced.
+Six tests cover reopening a real database, date rollover, lost acknowledgements, automatic retries, concurrent saves, form validation and the GetX transition from pending to synced, and returning to today after reviewing a previous day.
 
 ## Next change
 

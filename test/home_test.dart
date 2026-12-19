@@ -37,7 +37,29 @@ void main() {
     expect(find.text('Syncing…'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    expect(find.text('Synced'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(VisitTile),
+        matching: find.text('Synced'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('1/1'), findsOneWidget);
+    final dates = find.descendant(
+      of: find.byType(WeekStrip),
+      matching: find.byType(InkWell),
+    );
+    expect(dates, findsNWidgets(7));
+    await tester.tap(dates.at(5));
+    await tester.pumpAndSettle();
+    expect(find.text('No visits recorded'), findsOneWidget);
+    expect(find.text('Garden Market'), findsNothing);
+    await tester.tap(find.text('Log visit'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Garden Market'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(controller.isClosed, isTrue);
